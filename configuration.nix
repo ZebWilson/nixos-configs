@@ -23,8 +23,8 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  # Use latest kernel.
-  boot.kernelPackages = pkgs.linuxPackages_latest;
+  # Use default LTS kernel (Linux 7.2 bleeding-edge breaks proprietary Nvidia 595.71.05 module build)
+  boot.kernelPackages = pkgs.linuxPackages;
 
   # For saving QLC disks from too much write during builds - use RAM for build
   boot.tmp.useTmpfs = true;
@@ -58,6 +58,14 @@
   # Enable networking
   networking.networkmanager.enable = true;
   networking.networkmanager.wifi.powersave = false;
+  # Delegate DNS to systemd-resolved so Tailscale MagicDNS can integrate cleanly
+  networking.networkmanager.dns = "systemd-resolved";
+
+  # Enable systemd-resolved as the single DNS owner
+  services.resolved = {
+    enable = true;
+    fallbackDns = [ "1.1.1.1" "8.8.8.8" ];
+  };
 
   # Set your time zone.
   time.timeZone = "Asia/Kolkata";
@@ -124,6 +132,8 @@
   # Remove unwanted default GNOME apps
   environment.gnome.excludePackages = with pkgs; [
     epiphany # GNOME Web
+    gnome-music # Default GNOME Music player
+    totem # Default GNOME Video/Media player
   ];
 
   # Configure keymap in X11
@@ -198,6 +208,16 @@
       unstable.zed-editor
       unstable.herdr
       google-antigravity-cli
+      (pkgs.symlinkJoin {
+        name = "${unstable.strawberry.name}-portal";
+        paths = [ unstable.strawberry ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram $out/bin/strawberry \
+            --set QT_QPA_PLATFORMTHEME xdgdesktopportal
+        '';
+      })
+      opencode
     ];
   };
 

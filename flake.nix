@@ -15,6 +15,10 @@
     nix-flatpak.url = "github:gmodena/nix-flatpak";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     antigravity-nix.url = "github:jacopone/antigravity-nix";
+    opencode = {
+      url = "github:anomalyco/opencode";
+      inputs.nixpkgs.follows = "nixpkgs-unstable";
+    };
   };
 
   # Flake outputs
@@ -46,6 +50,7 @@
           {
             nixpkgs.overlays = [
               inputs.antigravity-nix.overlays.default
+              inputs.opencode.overlays.default
             ];
           }
         ];
