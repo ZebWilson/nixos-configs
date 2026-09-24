@@ -214,10 +214,12 @@
         nativeBuildInputs = [ pkgs.makeWrapper ];
         postBuild = ''
           wrapProgram $out/bin/strawberry \
+            --prefix XDG_DATA_DIRS : "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}:${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}" \
             --set QT_QPA_PLATFORMTHEME xdgdesktopportal
         '';
       })
-      opencode
+      pkgs.llm-agents.opencode2
+      pkgs.llm-agents.dsh
     ];
   };
 
@@ -274,7 +276,7 @@
     micro
     pciutils
     usbutils
-    htop
+    btop
     unzip
 
     # nix setup

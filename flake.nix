@@ -15,8 +15,8 @@
     nix-flatpak.url = "github:gmodena/nix-flatpak";
     nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
     antigravity-nix.url = "github:jacopone/antigravity-nix";
-    opencode = {
-      url = "github:anomalyco/opencode";
+    llm-agents = {
+      url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
   };
@@ -50,7 +50,7 @@
           {
             nixpkgs.overlays = [
               inputs.antigravity-nix.overlays.default
-              inputs.opencode.overlays.default
+              inputs.llm-agents.overlays.shared-nixpkgs
             ];
           }
         ];
