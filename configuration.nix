@@ -11,10 +11,6 @@
 }:
 
 {
-  imports = [
-    # Include the results of the hardware scan.
-    ./hardware-configuration.nix
-  ];
   services.flatpak.enable = true;
   services.flatpak.packages = [
     "com.stremio.Stremio"
@@ -22,18 +18,6 @@
   # Bootloader.
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
-
-  # Use default LTS kernel (Linux 7.2 bleeding-edge breaks proprietary Nvidia 595.71.05 module build)
-  boot.kernelPackages = pkgs.linuxPackages;
-
-  # For saving QLC disks from too much write during builds - use RAM for build
-  boot.tmp.useTmpfs = true;
-  # Optional: limit tmpfs size if you are tight on RAM (defaults to 50% of RAM)
-  boot.tmp.tmpfsSize = "50%";
-
-  # Fix: DDR5 SPD temperature sensor (spd5118) fails to resume from S3 sleep
-  # with error -6 (ENXIO), causing post-resume hangs. Disable its suspend hook.
-  boot.extraModprobeConfig = "options spd5118 disable_suspend=1";
 
   # Saving disk spill for cache by compression RAM Cache
   zramSwap = {
@@ -48,23 +32,15 @@
     "flakes"
   ];
 
-  networking.hostName = "laptop"; # Define your hostname.
-  # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
-
-  # Configure network proxy if necessary
-  # networking.proxy.default = "http://user:password@proxy:port/";
-  # networking.proxy.noProxy = "127.0.0.1,localhost,internal.domain";
-
   # Enable networking
   networking.networkmanager.enable = true;
-  networking.networkmanager.wifi.powersave = false;
   # Delegate DNS to systemd-resolved so Tailscale MagicDNS can integrate cleanly
   networking.networkmanager.dns = "systemd-resolved";
 
   # Enable systemd-resolved as the single DNS owner
   services.resolved = {
     enable = true;
-    fallbackDns = [ "1.1.1.1" "8.8.8.8" ];
+    settings.Resolve.FallbackDNS = [ "1.1.1.1" "8.8.8.8" ];
   };
 
   # Set your time zone.
@@ -87,43 +63,8 @@
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
-  services.xserver.videoDrivers = [ "nvidia" ];
 
   hardware.graphics.enable = true;
-
-  hardware.nvidia = {
-    # Modesetting is required.
-    modesetting.enable = true;
-
-    # Nvidia power management. Experimental, and can cause sleep/suspend to fail.
-    # Enable this if you have graphical corruption issues or application crashes after waking
-    # up from sleep. This fixes it by saving the entire VRAM memory to /tmp/ instead
-    # of just the bare essentials.
-    powerManagement.enable = true;
-
-    # Fine-grained power management. Turns off GPU when not in use.
-    # Experimental and only works on modern Nvidia GPUs (Turing or newer).
-    powerManagement.finegrained = true;
-    prime.offload.enable = true;
-    prime.intelBusId = "PCI:0:2:0";
-    prime.nvidiaBusId = "PCI:1:0:0";
-
-    # Use the NVidia open source kernel module (not to be confused with the
-    # independent third-party "nouveau" open source driver).
-    # Support is limited to the Turing and later architectures. Full list of
-    # supported GPUs is at:
-    # https://github.com/NVIDIA/open-gpu-kernel-modules#compatible-gpus
-    # Only available from driver 515.43.04+
-    # Currently "stable" 580 usually refers to the proprietary one.
-    open = false;
-
-    # Enable the Nvidia settings menu,
-    # accessible via `nvidia-settings`.
-    nvidiaSettings = true;
-
-    # Optionally, you may need to select the appropriate driver version for your specific GPU.
-    package = config.boot.kernelPackages.nvidiaPackages.stable;
-  };
 
   # Enable the GNOME Desktop Environment.
   services.displayManager.gdm.enable = true;
@@ -170,7 +111,6 @@
   services.pipewire = {
     enable = true;
     alsa.enable = true;
-    alsa.support32Bit = true;
     pulse.enable = true;
     # If you want to use JACK applications, uncomment this
     #jack.enable = true;
@@ -198,6 +138,7 @@
 
     packages = with pkgs; [
       gnome-tweaks
+      keepassxc
       qbittorrent
       freecad
       unstable.blender
@@ -206,8 +147,6 @@
       unstable.google-chrome
       unstable.vesktop # Discord
       unstable.zed-editor
-      unstable.herdr
-      google-antigravity-cli
       (pkgs.symlinkJoin {
         name = "${unstable.strawberry.name}-portal";
         paths = [ unstable.strawberry ];
@@ -218,6 +157,8 @@
             --set QT_QPA_PLATFORMTHEME xdgdesktopportal
         '';
       })
+      pkgs.llm-agents.herdr
+      pkgs.llm-agents.antigravity-cli
       pkgs.llm-agents.opencode2
       pkgs.llm-agents.dsh
     ];
@@ -278,6 +219,7 @@
     usbutils
     btop
     unzip
+    wl-clipboard
 
     # nix setup
     nixfmt
@@ -319,6 +261,11 @@
           switch-applications-backward = lib.gvariant.mkEmptyArray lib.gvariant.type.string;
         };
 
+        # Screenshot UI on Super+Shift+S (like Windows), keep Print too
+        "org/gnome/shell/keybindings" = {
+          show-screenshot-ui = [ "Print" "<Super><Shift>s" ];
+        };
+
         # Define the list of custom keybindings paths
         "org/gnome/settings-daemon/plugins/media-keys" = {
           custom-keybindings = [
@@ -347,6 +294,18 @@
   # Enable Tailscale
   services.tailscale.enable = true;
 
+  # Syncthing for peer-to-peer sync (e.g., KeePass .kdbx over Tailscale)
+  services.syncthing = {
+    enable = true;
+    user = "zeb";
+    group = "users";
+    dataDir = "/home/zeb";
+    configDir = "/home/zeb/.config/syncthing";
+    openDefaultPorts = false; # Restrict sync traffic to tailscale0 below; GUI stays on 127.0.0.1:8384.
+    overrideDevices = false;
+    overrideFolders = false;
+  };
+
   # Enable the OpenSSH daemon.
   services.openssh = {
     enable = true;
@@ -357,8 +316,11 @@
     };
   };
 
-  # Allow SSH only on the Tailscale interface — blocks wlan0/eth0.
-  networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 22 ];
+  # Allow SSH and Syncthing only on the Tailscale interface — blocks wlan0/eth0.
+  networking.firewall.interfaces."tailscale0" = {
+    allowedTCPPorts = [ 22 22000 ];
+    allowedUDPPorts = [ 22000 21027 ];
+  };
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions

@@ -13,8 +13,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-flatpak.url = "github:gmodena/nix-flatpak";
-    nixpkgs-unstable.url = "github:nixos/nixpkgs/nixos-unstable";
-    antigravity-nix.url = "github:jacopone/antigravity-nix";
+    nixpkgs-unstable.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
       inputs.nixpkgs.follows = "nixpkgs-unstable";
@@ -44,13 +43,19 @@
           inputs.nix-flatpak.nixosModules.nix-flatpak
           # Load sops-nix for setting up age + sops
           inputs.sops-nix.nixosModules.sops
-          # Load the hardware configuration from a separate file (a common convention for NixOS)
+          # Shared base configuration + conditional hardware modules
           ./configuration.nix
+          ./modules/nvidia.nix
+          # Host-specific hardware & optional modules (excluded from non-gaming/VPS systems)
+          ./hosts/laptop.nix
+          ./modules/gaming.nix
+          ./modules/thermal.nix
           # This module provides a minimum viable NixOS configuration
           {
             nixpkgs.overlays = [
-              inputs.antigravity-nix.overlays.default
-              inputs.llm-agents.overlays.shared-nixpkgs
+              (final: _prev: {
+                llm-agents = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system};
+              })
             ];
           }
         ];
